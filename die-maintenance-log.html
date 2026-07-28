@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Die Maintenance Log</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#EDEEE9;
+    --surface:#FFFFFF;
+    --ink:#1B1F22;
+    --steel:#4A5560;
+    --steel-light:#8A939B;
+    --line:#D8DAD3;
+    --accent:#E8A400;
+    --accent-ink:#1B1F22;
+    --green:#2F7D4F;
+    --green-bg:#E4F1E8;
+    --amber:#C97A26;
+    --amber-bg:#FBEDDD;
+    --red:#B23B3B;
+    --red-bg:#F8E7E7;
+    --grey-bg:#EDEEEB;
+    --radius:4px;
+    --display: 'Oswald', sans-serif;
+    --body: 'Inter', sans-serif;
+    --mono: 'IBM Plex Mono', monospace;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family:var(--body);
+    background:var(--bg);
+    color:var(--ink);
+    -webkit-font-smoothing:antialiased;
+  }
+  ::selection{background:var(--accent); color:var(--ink);}
+
+  /* ---------- Top bar ---------- */
+  .topbar{
+    background:var(--ink);
+    color:#fff;
+    padding:16px 24px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    flex-wrap:wrap;
+    gap:12px;
+    border-bottom:3px solid var(--accent);
+  }
+  .brand{display:flex; flex-direction:column; gap:2px;}
+  .brand .eyebrow{
+    font-family:var(--mono);
+    font-size:11px;
+    letter-spacing:.14em;
+    color:var(--accent);
+    text-transform:uppercase;
+  }
+  .brand h1{
+    font-family:var(--display);
+    font-weight:600;
+    font-size:22px;
+    letter-spacing:.02em;
+    margin:0;
+    text-transform:uppercase;
+  }
+  .who{display:flex; align-items:center; gap:10px;}
+  .role-badge{
+    font-family:var(--mono);
+    font-size:12px;
+    letter-spacing:.05em;
+    background:rgba(255,255,255,0.08);
+    border:1px solid rgba(255,255,255,0.25);
+    padding:6px 12px;
+    border-radius:var(--radius);
+    text-transform:uppercase;
+  }
+  .switch-btn{
+    font-family:var(--body);
+    font-size:13px;
+    font-weight:600;
+    background:transparent;
+    color:#fff;
+    border:1px solid rgba(255,255,255,0.35);
+    padding:7px 12px;
+    border-radius:var(--radius);
+    cursor:pointer;
+  }
+  .switch-btn:hover{background:rgba(255,255,255,0.1);}
+
+  /* ---------- Tabs ---------- */
+  .tabs{
+    display:flex;
+    gap:2px;
+    background:var(--surface);
+    padding:0 24px;
+    border-bottom:1px solid var(--line);
+    overflow-x:auto;
+  }
+  .tab{
+    font-family:var(--display);
+    font-size:14px;
+    letter-spacing:.04em;
+    text-transform:uppercase;
+    padding:14px 16px;
+    background:transparent;
+    border:none;
+    border-bottom:3px solid transparent;
+    color:var(--steel);
+    cursor:pointer;
+    white-space:nowrap;
+  }
+  .tab.active{color:var(--ink); border-bottom-color:var(--accent); font-weight:600;}
+  .tab:hover:not(.active){color:var(--ink);}
+
+  main{max-width:1360px; margin:0 auto; padding:24px;}
+  .view{display:none;}
+  .view.active{display:block;}
+
+  /* ---------- Cards ---------- */
+  .card{
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:20px;
+    margin-bottom:20px;
+  }
+  .card h2{
+    font-family:var(--display);
+    font-size:16px;
+    letter-spacing:.03em;
+    text-transform:uppercase;
+    margin:0 0 16px 0;
+    padding-bottom:10px;
+    border-bottom:1px solid var(--line);
+  }
+
+  /* ---------- Login ---------- */
+  .login-wrap{
+    max-width:520px;
+    margin:60px auto;
+    text-align:center;
+  }
+  .login-wrap .eyebrow{
+    font-family:var(--mono);
+    font-size:12px;
+    letter-spacing:.16em;
+    color:var(--amber);
+    text-transform:uppercase;
+    margin-bottom:6px;
+  }
+  .login-wrap h1{
+    font-family:var(--display);
+    font-size:30px;
+    text-transform:uppercase;
+    margin:0 0 24px 0;
+  }
+  .role-grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:12px;
+    margin-bottom:20px;
+  }
+  .role-card{
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:16px 12px;
+    cursor:pointer;
+    text-align:left;
+    transition:border-color .15s, box-shadow .15s;
+  }
+  .role-card:hover{border-color:var(--ink);}
+  .role-card.selected{border-color:var(--accent); box-shadow:0 0 0 2px var(--accent) inset;}
+  .role-card .rname{
+    font-family:var(--display);
+    font-size:15px;
+    text-transform:uppercase;
+    margin-bottom:4px;
+  }
+  .role-card .redit{
+    font-family:var(--mono);
+    font-size:11px;
+    color:var(--steel);
+    line-height:1.5;
+  }
+  .pin-row{
+    display:flex;
+    gap:10px;
+    justify-content:center;
+    margin-bottom:16px;
+  }
+  input[type=password], input[type=text], input[type=date], select, textarea{
+    font-family:var(--mono);
+    font-size:14px;
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:9px 10px;
+    background:#fff;
+    color:var(--ink);
+  }
+  input[type=password]{
+    width:160px;
+    letter-spacing:.3em;
+    text-align:center;
+  }
+  .btn{
+    font-family:var(--display);
+    font-size:14px;
+    letter-spacing:.03em;
+    text-transform:uppercase;
+    background:var(--accent);
+    color:var(--accent-ink);
+    border:none;
+    padding:11px 22px;
+    border-radius:var(--radius);
+    cursor:pointer;
+    font-weight:600;
+  }
+  .btn:hover{filter:brightness(0.94);}
+  .btn.secondary{
+    background:transparent;
+    border:1px solid var(--ink);
+    color:var(--ink);
+  }
+  .btn.small{padding:7px 14px; font-size:12px;}
+  .error-msg{color:var(--red); font-size:13px; font-family:var(--body); margin-top:8px; min-height:18px;}
+
+  /* ---------- Log toolbar ---------- */
+  .log-toolbar{
+    display:flex;
+    gap:10px;
+    flex-wrap:wrap;
+    align-items:center;
+    margin-bottom:16px;
+  }
+  .log-toolbar input[type=text]{width:200px;}
+  .log-toolbar select{padding:8px 10px;}
+  .spacer{flex:1;}
+
+  /* ---------- Table ---------- */
+  .table-wrap{overflow-x:auto;}
+  table{border-collapse:collapse; width:100%; min-width:1100px;}
+  thead th{
+    font-family:var(--display);
+    font-size:12px;
+    letter-spacing:.04em;
+    text-transform:uppercase;
+    text-align:left;
+    background:var(--ink);
+    color:#fff;
+    padding:10px 12px;
+    position:sticky;
+    top:0;
+  }
+  tbody td{
+    padding:10px 12px;
+    border-bottom:1px solid var(--line);
+    font-family:var(--mono);
+    font-size:13px;
+    vertical-align:top;
+  }
+  tbody tr:hover{background:#F7F7F5;}
+  td.locked{color:var(--steel-light);}
+  td textarea, td input[type=text], td input[type=date]{width:100%; font-size:13px;}
+  td select{width:100%; font-size:13px;}
+  .die-cell{font-family:var(--display); font-weight:600; font-size:14px;}
+
+  /* Status tag - die-stamp style */
+  .tag{
+    display:inline-flex;
+    align-items:center;
+    font-family:var(--mono);
+    font-size:11.5px;
+    font-weight:600;
+    letter-spacing:.03em;
+    text-transform:uppercase;
+    padding:4px 10px 4px 14px;
+    border-radius:2px;
+    position:relative;
+  }
+  .tag::before{
+    content:"";
+    position:absolute;
+    left:5px; top:50%;
+    width:4px; height:4px;
+    border-radius:50%;
+    background:currentColor;
+    transform:translateY(-50%);
+  }
+  .tag.complete{background:var(--green-bg); color:var(--green);}
+  .tag.progress{background:var(--amber-bg); color:var(--amber);}
+  .tag.pending{background:var(--red-bg); color:var(--red);}
+  .tag.na{background:var(--grey-bg); color:var(--steel);}
+
+  /* ---------- Dashboard ---------- */
+  .stat-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(180px,1fr));
+    gap:14px;
+    margin-bottom:20px;
+  }
+  .stat{
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-left:4px solid var(--accent);
+    border-radius:var(--radius);
+    padding:16px;
+  }
+  .stat .num{font-family:var(--display); font-size:32px; font-weight:600; line-height:1;}
+  .stat .lbl{font-family:var(--mono); font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--steel); margin-top:6px;}
+
+  .bar-row{display:flex; align-items:center; gap:10px; margin-bottom:10px;}
+  .bar-label{width:150px; font-family:var(--mono); font-size:12px; color:var(--steel); flex-shrink:0;}
+  .bar-track{flex:1; background:var(--grey-bg); border-radius:2px; height:16px; overflow:hidden;}
+  .bar-fill{height:100%; background:var(--accent);}
+  .bar-count{width:34px; text-align:right; font-family:var(--mono); font-size:12px; font-weight:600;}
+
+  .two-col{display:grid; grid-template-columns:1fr 1fr; gap:20px;}
+  @media(max-width:900px){.two-col{grid-template-columns:1fr;} .role-grid{grid-template-columns:1fr;}}
+
+  .empty-note{font-family:var(--body); font-size:13px; color:var(--steel); padding:20px 0; text-align:center;}
+
+  .open-item{
+    display:flex; justify-content:space-between; align-items:center;
+    padding:10px 0; border-bottom:1px solid var(--line);
+    font-size:13px;
+  }
+  .open-item:last-child{border-bottom:none;}
+  .open-item .die{font-family:var(--display); font-weight:600;}
+  .open-item .days{font-family:var(--mono); color:var(--red); font-size:12px;}
+
+  form.entry-form{display:grid; grid-template-columns:1fr 1fr; gap:14px;}
+  form.entry-form .full{grid-column:1/-1;}
+  form.entry-form label{
+    display:block; font-family:var(--mono); font-size:11px; text-transform:uppercase;
+    letter-spacing:.04em; color:var(--steel); margin-bottom:5px;
+  }
+  form.entry-form input, form.entry-form select, form.entry-form textarea{width:100%;}
+  form.entry-form textarea{min-height:70px; font-family:var(--body); font-size:14px;}
+
+  .settings-row{display:flex; align-items:center; gap:12px; margin-bottom:12px; flex-wrap:wrap;}
+  .settings-row .rname{width:140px; font-family:var(--display); text-transform:uppercase; font-size:13px;}
+  .toast{
+    position:fixed; bottom:20px; right:20px;
+    background:var(--ink); color:#fff; font-family:var(--body); font-size:13px;
+    padding:10px 16px; border-radius:var(--radius); border-left:3px solid var(--accent);
+    opacity:0; transform:translateY(8px); transition:opacity .2s, transform .2s;
+    pointer-events:none; z-index:50;
+  }
+  .toast.show{opacity:1; transform:translateY(0);}
+</style>
+</head>
+<body>
+
+<div id="loginView" class="login-wrap">
+  <div class="eyebrow">Tooling / Sandblasting Tracker</div>
+  <h1>Die Maintenance Log</h1>
+  <div class="role-grid" id="roleGrid"></div>
+  <div class="pin-row">
+    <input type="password" id="pinInput" maxlength="4" placeholder="PIN" />
+  </div>
+  <button class="btn" id="loginBtn">Enter Log</button>
+  <div class="error-msg" id="loginError"></div>
+</div>
+
+<div id="appShell" style="display:none;">
+  <div class="topbar">
+    <div class="brand">
+      <div class="eyebrow">Tooling / Sandblasting Tracker</div>
+      <h1>Die Maintenance Log</h1>
+    </div>
+    <div class="who">
+      <div class="role-badge" id="roleBadge"></div>
+      <button class="switch-btn" id="switchRoleBtn">Switch Role</button>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab" data-view="dashboard">Dashboard</button>
+    <button class="tab" data-view="log">Log</button>
+    <button class="tab" data-view="add">Add Entry</button>
+    <button class="tab" data-view="settings" id="settingsTab" style="display:none;">Settings</button>
+  </div>
+
+  <main>
+    <!-- DASHBOARD -->
+    <div class="view" id="view-dashboard">
+      <div class="stat-grid" id="statGrid"></div>
+      <div class="two-col">
+        <div class="card">
+          <h2>Open Items — Oldest First</h2>
+          <div id="openItemsList"></div>
+        </div>
+        <div class="card">
+          <h2>Repair Status Breakdown</h2>
+          <div id="repairBars"></div>
+          <h2 style="margin-top:20px;">Sandblasting Status Breakdown</h2>
+          <div id="sandBars"></div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Average Turnaround (Date Received → Sent to Excelsior)</h2>
+        <div id="turnaroundNote"></div>
+      </div>
+    </div>
+
+    <!-- LOG -->
+    <div class="view" id="view-log">
+      <div class="card">
+        <div class="log-toolbar">
+          <input type="text" id="searchDie" placeholder="Search die number..." />
+          <select id="filterRepair">
+            <option value="">All repair statuses</option>
+            <option>Pending</option>
+            <option>In Progress</option>
+            <option>Complete</option>
+          </select>
+          <select id="filterSand">
+            <option value="">All sandblasting statuses</option>
+            <option>Pending</option>
+            <option>In Progress</option>
+            <option>Complete</option>
+            <option>N/A</option>
+          </select>
+          <label style="font-family:var(--mono); font-size:12px; color:var(--steel); display:flex; align-items:center; gap:6px;">
+            <input type="checkbox" id="filterOpenOnly" style="width:auto;" /> Open only
+          </label>
+          <div class="spacer"></div>
+          <span style="font-family:var(--mono); font-size:12px; color:var(--steel);" id="rowCount"></span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Die Number</th>
+                <th>Date Received</th>
+                <th>Issue</th>
+                <th>Comments</th>
+                <th>Repair Status</th>
+                <th>Sandblasting PO</th>
+                <th>Sandblasting Status</th>
+                <th>Received Back After Sandblasting</th>
+                <th>Date Sent to Excelsior</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="logBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ADD ENTRY -->
+    <div class="view" id="view-add">
+      <div class="card">
+        <h2>Log a New Die Issue</h2>
+        <form class="entry-form" id="addForm">
+          <div>
+            <label>Die Number</label>
+            <input type="text" id="f-dieNumber" placeholder="e.g. SP13B" required />
+          </div>
+          <div>
+            <label>Date Received</label>
+            <input type="text" id="f-dateReceived" placeholder="dd/mm/yyyy or Unknown" />
+          </div>
+          <div class="full">
+            <label>Issue</label>
+            <textarea id="f-issue" placeholder="Describe the issue..."></textarea>
+          </div>
+          <div class="full">
+            <label>Comments</label>
+            <textarea id="f-comments" placeholder="Notes, emails referenced, etc."></textarea>
+          </div>
+          <div>
+            <label>Repair Status</label>
+            <select id="f-repairStatus">
+              <option>Pending</option>
+              <option>In Progress</option>
+              <option>Complete</option>
+            </select>
+          </div>
+          <div class="full" style="margin-top:6px;">
+            <button type="submit" class="btn">Add to Log</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- SETTINGS -->
+    <div class="view" id="view-settings">
+      <div class="card">
+        <h2>Role PINs</h2>
+        <div id="pinSettings"></div>
+        <button class="btn small" id="savePinsBtn">Save PINs</button>
+      </div>
+      <div class="card">
+        <h2>Data</h2>
+        <p style="font-family:var(--body); font-size:13px; color:var(--steel);">This clears every entry in the shared log for all users. This cannot be undone.</p>
+        <button class="btn small secondary" id="clearDataBtn">Clear All Entries</button>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ---------------- Role configuration ---------------- */
+const ROLES = {
+  repair: {
+    name: "Repair Team",
+    editable: ["dieNumber","dateReceived","issue","comments","repairStatus"],
+    canAdd: true,
+    desc: "Edits: Die #, Date Received, Issue, Comments, Repair Status"
+  },
+  sandblasting: {
+    name: "Sandblasting Team",
+    editable: ["sandblastingPO","sandblastingStatus","dateReceivedBack"],
+    canAdd: false,
+    desc: "Edits: Sandblasting PO, Sandblasting Status, Received Back Date"
+  },
+  logistics: {
+    name: "Logistics",
+    editable: ["dateSentToExcelsior"],
+    canAdd: false,
+    desc: "Edits: Date Sent to Excelsior"
+  },
+  manager: {
+    name: "Manager",
+    editable: ["dieNumber","dateReceived","issue","comments","repairStatus","sandblastingPO","sandblastingStatus","dateReceivedBack","dateSentToExcelsior"],
+    canAdd: true,
+    desc: "Full edit access + dashboard + settings"
+  }
+};
+const DEFAULT_PINS = { repair:"1001", sandblasting:"2002", logistics:"3003", manager:"9009" };
+
+let currentRole = null;
+let dies = [];
+let pins = {...DEFAULT_PINS};
+let dataVersion = null;
+let configVersion = null;
+
+const SEED_DATA = [
+  {id:"d1", dieNumber:"SP13B", dateReceived:"Unknown", issue:"The ejector pin in the centre of the bottom row has either picked up or is broken off. Refer Richard Magri email dated 27/05/2026 11:34AM.", comments:"No information available. This die was repaired before the start of the die maintenance log.", repairStatus:"Complete", sandblastingPO:"Info not available", sandblastingStatus:"Complete", dateReceivedBack:"", dateSentToExcelsior:"29/05/2026"},
+  {id:"d2", dieNumber:"SP34A", dateReceived:"Unknown", issue:"Refer to Richard Magri Report (Kevin E to provide).", comments:"Kevin E confirmed the die has been repaired and sent for sandblasting on 16/06/2026 under PO 56215. Expected back 18/06. Received back in W/S after sandblasting on 18/06/2026.", repairStatus:"Complete", sandblastingPO:"56215", sandblastingStatus:"Complete", dateReceivedBack:"18/06/2026", dateSentToExcelsior:"17/07/2026"},
+  {id:"d3", dieNumber:"SP13A", dateReceived:"Unknown", issue:"Refer to Richard Magri Report in the email provided by Kevin E on 11/06/2026 9:03 AM.", comments:"Ready for sandblasting. PO # 56301 raised. Kevin dropping off die today 30/06/2026. Die picked up after sandblasting 02/07/2026.", repairStatus:"Complete", sandblastingPO:"56301", sandblastingStatus:"Complete", dateReceivedBack:"02/07/2026", dateSentToExcelsior:"03/07/2026"},
+  {id:"d4", dieNumber:"SP13B", dateReceived:"11/06/2026", issue:"The ejection seized up during the run after previous ejector pin repair. Refer Richard Magri email dated 11/06/2026 9:09 AM.", comments:"Richard Magri to deliver to receiving on 11/06/2026. Kevin E confirmed repaired and sent for sandblasting 16/06/2026 under PO 56215, expected back 18/06. Air vent to be added per Richard email 17/06/26. Received back after sandblasting and air vent added 18/06/26. Die picked up by Richard Magri on 18/06/2026.", repairStatus:"Complete", sandblastingPO:"56215", sandblastingStatus:"Complete", dateReceivedBack:"18/06/2026", dateSentToExcelsior:"18/06/2026"},
+  {id:"d5", dieNumber:"SP27A", dateReceived:"Unknown", issue:"Refer to Richard Magri email dated 23/07/2026 12:21 PM (forwarded email from 26/08/2025 10:43 AM).", comments:"This die was repaired before the start of the die maintenance log.", repairStatus:"Complete", sandblastingPO:"56474", sandblastingStatus:"Complete", dateReceivedBack:"", dateSentToExcelsior:"Not Yet"}
+];
+
+/* ---------------- Storage helpers ---------------- */
+async function loadData(){
+  try{
+    const res = await window.storage.get('die-log-entries', true);
+    if(res && res.value){
+      dies = JSON.parse(res.value);
+    } else {
+      dies = SEED_DATA;
+      await saveData();
+    }
+  }catch(e){
+    dies = SEED_DATA;
+    try{ await saveData(); }catch(e2){}
+  }
+  try{
+    const cfg = await window.storage.get('die-log-config', true);
+    if(cfg && cfg.value){
+      pins = JSON.parse(cfg.value);
+    } else {
+      pins = {...DEFAULT_PINS};
+      await saveConfig();
+    }
+  }catch(e){
+    pins = {...DEFAULT_PINS};
+  }
+}
+async function saveData(){
+  try{
+    const res = await window.storage.set('die-log-entries', JSON.stringify(dies), true);
+    if(!res) console.error('Save failed');
+  }catch(e){ console.error('Storage error', e); showToast('Could not save — check connection'); }
+}
+async function saveConfig(){
+  try{
+    await window.storage.set('die-log-config', JSON.stringify(pins), true);
+  }catch(e){ console.error('Storage error', e); }
+}
+
+/* ---------------- Toast ---------------- */
+let toastTimer;
+function showToast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>t.classList.remove('show'), 2200);
+}
+
+/* ---------------- Login ---------------- */
+function buildRoleGrid(){
+  const grid = document.getElementById('roleGrid');
+  grid.innerHTML = '';
+  Object.keys(ROLES).forEach(key=>{
+    const r = ROLES[key];
+    const div = document.createElement('div');
+    div.className = 'role-card';
+    div.dataset.role = key;
+    div.innerHTML = `<div class="rname">${r.name}</div><div class="redit">${r.desc}</div>`;
+    div.addEventListener('click', ()=>{
+      document.querySelectorAll('.role-card').forEach(c=>c.classList.remove('selected'));
+      div.classList.add('selected');
+      div.dataset.selected = 'true';
+      selectedRoleKey = key;
+    });
+    grid.appendChild(div);
+  });
+}
+let selectedRoleKey = null;
+
+document.getElementById('loginBtn').addEventListener('click', ()=>{
+  const err = document.getElementById('loginError');
+  if(!selectedRoleKey){ err.textContent = 'Select a role first.'; return; }
+  const pin = document.getElementById('pinInput').value.trim();
+  if(pin !== pins[selectedRoleKey]){ err.textContent = 'Incorrect PIN for that role.'; return; }
+  err.textContent = '';
+  currentRole = selectedRoleKey;
+  enterApp();
+});
+
+function enterApp(){
+  document.getElementById('loginView').style.display = 'none';
+  document.getElementById('appShell').style.display = 'block';
+  document.getElementById('roleBadge').textContent = ROLES[currentRole].name;
+  document.getElementById('settingsTab').style.display = currentRole === 'manager' ? 'inline-block' : 'none';
+  document.getElementById('pinInput').value = '';
+  switchView(currentRole === 'manager' ? 'dashboard' : 'log');
+  renderAll();
+}
+
+document.getElementById('switchRoleBtn').addEventListener('click', ()=>{
+  currentRole = null;
+  selectedRoleKey = null;
+  document.querySelectorAll('.role-card').forEach(c=>c.classList.remove('selected'));
+  document.getElementById('appShell').style.display = 'none';
+  document.getElementById('loginView').style.display = 'block';
+});
+
+/* ---------------- Tabs ---------------- */
+document.querySelectorAll('.tab').forEach(btn=>{
+  btn.addEventListener('click', ()=> switchView(btn.dataset.view));
+});
+function switchView(name){
+  document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active', b.dataset.view===name));
+  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active', v.id === 'view-'+name));
+  if(name==='dashboard') renderDashboard();
+  if(name==='log') renderLog();
+  if(name==='settings') renderSettings();
+}
+
+/* ---------------- Date parsing ---------------- */
+function parseDDMMYYYY(str){
+  if(!str) return null;
+  const m = String(str).trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if(!m) return null;
+  const d = new Date(parseInt(m[3]), parseInt(m[2])-1, parseInt(m[1]));
+  return isNaN(d.getTime()) ? null : d;
+}
+function daysBetween(a,b){ return Math.round((b-a)/(1000*60*60*24)); }
+function statusTagClass(status){
+  if(status === 'Complete') return 'complete';
+  if(status === 'In Progress') return 'progress';
+  if(status === 'N/A') return 'na';
+  return 'pending';
+}
+
+/* ---------------- Log rendering ---------------- */
+function fieldEditable(field){
+  return currentRole && ROLES[currentRole].editable.includes(field);
+}
+function cellContent(entry, field, type){
+  const editable = fieldEditable(field);
+  const val = entry[field] || '';
+  if(!editable){
+    if(type==='status'){
+      return `<span class="tag ${statusTagClass(val)}">${val||'—'}</span>`;
+    }
+    return `<span class="locked">${val || '—'}</span>`;
+  }
+  if(type==='status'){
+    const opts = field==='sandblastingStatus' ? ['Pending','In Progress','Complete','N/A'] : ['Pending','In Progress','Complete'];
+    return `<select data-id="${entry.id}" data-field="${field}">` +
+      opts.map(o=>`<option value="${o}" ${o===val?'selected':''}>${o}</option>`).join('') +
+      `</select>`;
+  }
+  if(type==='text-area'){
+    return `<textarea data-id="${entry.id}" data-field="${field}" rows="2">${val}</textarea>`;
+  }
+  return `<input type="text" data-id="${entry.id}" data-field="${field}" value="${val.replace(/"/g,'&quot;')}" />`;
+}
+
+function getFilteredDies(){
+  const search = document.getElementById('searchDie').value.trim().toLowerCase();
+  const fr = document.getElementById('filterRepair').value;
+  const fs = document.getElementById('filterSand').value;
+  const openOnly = document.getElementById('filterOpenOnly').checked;
+  return dies.filter(d=>{
+    if(search && !d.dieNumber.toLowerCase().includes(search)) return false;
+    if(fr && d.repairStatus !== fr) return false;
+    if(fs && d.sandblastingStatus !== fs) return false;
+    if(openOnly){
+      const sent = (d.dateSentToExcelsior||'').trim();
+      const isSent = sent && sent.toLowerCase() !== 'not yet' && parseDDMMYYYY(sent);
+      if(isSent) return false;
+    }
+    return true;
+  });
+}
+
+function renderLog(){
+  const body = document.getElementById('logBody');
+  const list = getFilteredDies();
+  document.getElementById('rowCount').textContent = list.length + ' of ' + dies.length + ' entries';
+  if(list.length === 0){
+    body.innerHTML = `<tr><td colspan="10"><div class="empty-note">No entries match. Try clearing filters — or add the first entry from the Add Entry tab.</div></td></tr>`;
+    return;
+  }
+  body.innerHTML = list.map(entry=>`
+    <tr>
+      <td class="die-cell">${fieldEditable('dieNumber') ? `<input type="text" data-id="${entry.id}" data-field="dieNumber" value="${(entry.dieNumber||'').replace(/"/g,'&quot;')}" />` : entry.dieNumber}</td>
+      <td>${cellContent(entry,'dateReceived','text')}</td>
+      <td>${cellContent(entry,'issue','text-area')}</td>
+      <td>${cellContent(entry,'comments','text-area')}</td>
+      <td>${cellContent(entry,'repairStatus','status')}</td>
+      <td>${cellContent(entry,'sandblastingPO','text')}</td>
+      <td>${cellContent(entry,'sandblastingStatus','status')}</td>
+      <td>${cellContent(entry,'dateReceivedBack','text')}</td>
+      <td>${cellContent(entry,'dateSentToExcelsior','text')}</td>
+      <td>${currentRole==='manager' ? `<button class="btn small secondary" data-delete="${entry.id}">Delete</button>` : ''}</td>
+    </tr>
+  `).join('');
+
+  body.querySelectorAll('[data-field]').forEach(el=>{
+    el.addEventListener('change', onCellEdit);
+  });
+  body.querySelectorAll('[data-delete]').forEach(el=>{
+    el.addEventListener('click', ()=>{
+      if(confirm('Delete this die entry? This cannot be undone.')){
+        dies = dies.filter(d=>d.id !== el.dataset.delete);
+        saveData();
+        renderAll();
+        showToast('Entry deleted');
+      }
+    });
+  });
+}
+
+async function onCellEdit(e){
+  const id = e.target.dataset.id;
+  const field = e.target.dataset.field;
+  const entry = dies.find(d=>d.id===id);
+  if(!entry) return;
+  entry[field] = e.target.value;
+  await saveData();
+  showToast('Saved');
+  renderDashboardStatsOnly();
+}
+
+['searchDie','filterRepair','filterSand','filterOpenOnly'].forEach(id=>{
+  document.getElementById(id).addEventListener('input', renderLog);
+});
+
+/* ---------------- Add Entry ---------------- */
+document.getElementById('addForm').addEventListener('submit', async (e)=>{
+  e.preventDefault();
+  const dieNumber = document.getElementById('f-dieNumber').value.trim();
+  if(!dieNumber){ return; }
+  const entry = {
+    id: 'd' + Date.now(),
+    dieNumber,
+    dateReceived: document.getElementById('f-dateReceived').value.trim() || 'Unknown',
+    issue: document.getElementById('f-issue').value.trim(),
+    comments: document.getElementById('f-comments').value.trim(),
+    repairStatus: document.getElementById('f-repairStatus').value,
+    sandblastingPO: '',
+    sandblastingStatus: 'Pending',
+    dateReceivedBack: '',
+    dateSentToExcelsior: 'Not Yet'
+  };
+  dies.unshift(entry);
+  await saveData();
+  e.target.reset();
+  showToast('Die added to log');
+  switchView('log');
+  renderAll();
+});
+
+/* ---------------- Dashboard ---------------- */
+function renderDashboard(){
+  const total = dies.length;
+  const openCount = dies.filter(d=>{
+    const sent = (d.dateSentToExcelsior||'').trim();
+    return !(sent && sent.toLowerCase()!=='not yet' && parseDDMMYYYY(sent));
+  }).length;
+  const repairInProgress = dies.filter(d=>d.repairStatus==='In Progress').length;
+  const sandPending = dies.filter(d=>d.sandblastingStatus==='Pending').length;
+
+  document.getElementById('statGrid').innerHTML = `
+    <div class="stat"><div class="num">${total}</div><div class="lbl">Dies Logged</div></div>
+    <div class="stat"><div class="num">${openCount}</div><div class="lbl">Open (Not Yet Sent)</div></div>
+    <div class="stat"><div class="num">${repairInProgress}</div><div class="lbl">Repairs In Progress</div></div>
+    <div class="stat"><div class="num">${sandPending}</div><div class="lbl">Sandblasting Pending</div></div>
+  `;
+
+  // Open items list, oldest first by date received where parseable
+  const openItems = dies.filter(d=>{
+    const sent = (d.dateSentToExcelsior||'').trim();
+    return !(sent && sent.toLowerCase()!=='not yet' && parseDDMMYYYY(sent));
+  }).map(d=>{
+    const received = parseDDMMYYYY(d.dateReceived);
+    const days = received ? daysBetween(received, new Date()) : null;
+    return {...d, days};
+  }).sort((a,b)=>{
+    if(a.days===null && b.days===null) return 0;
+    if(a.days===null) return 1;
+    if(b.days===null) return -1;
+    return b.days - a.days;
+  });
+  const list = document.getElementById('openItemsList');
+  if(openItems.length===0){
+    list.innerHTML = `<div class="empty-note">No open items — everything is sent to Excelsior.</div>`;
+  } else {
+    list.innerHTML = openItems.map(d=>`
+      <div class="open-item">
+        <div><span class="die">${d.dieNumber}</span> — <span style="color:var(--steel);">${d.repairStatus}</span></div>
+        <div class="days">${d.days!==null ? d.days+' days open' : 'date unknown'}</div>
+      </div>
+    `).join('');
+  }
+
+  // Status breakdown bars
+  renderBarGroup('repairBars', dies, 'repairStatus', ['Pending','In Progress','Complete']);
+  renderBarGroup('sandBars', dies, 'sandblastingStatus', ['Pending','In Progress','Complete','N/A']);
+
+  // Turnaround
+  const turnarounds = dies.map(d=>{
+    const r = parseDDMMYYYY(d.dateReceived);
+    const s = parseDDMMYYYY(d.dateSentToExcelsior);
+    if(r && s) return daysBetween(r,s);
+    return null;
+  }).filter(v=>v!==null && v>=0);
+  const note = document.getElementById('turnaroundNote');
+  if(turnarounds.length===0){
+    note.innerHTML = `<div class="empty-note">Not enough entries with both a known Date Received and Date Sent to Excelsior to calculate turnaround yet.</div>`;
+  } else {
+    const avg = Math.round(turnarounds.reduce((a,b)=>a+b,0)/turnarounds.length);
+    note.innerHTML = `<div class="stat" style="border-left-color:var(--green); display:inline-block;"><div class="num">${avg} days</div><div class="lbl">Average across ${turnarounds.length} entries with known dates</div></div>`;
+  }
+}
+function renderDashboardStatsOnly(){
+  if(document.getElementById('view-dashboard').classList.contains('active')) renderDashboard();
+}
+function renderBarGroup(containerId, data, field, statuses){
+  const container = document.getElementById(containerId);
+  const max = Math.max(1, data.length);
+  container.innerHTML = statuses.map(s=>{
+    const count = data.filter(d=>d[field]===s).length;
+    const pct = Math.round((count/max)*100);
+    return `<div class="bar-row">
+      <div class="bar-label">${s}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
+      <div class="bar-count">${count}</div>
+    </div>`;
+  }).join('');
+}
+
+/* ---------------- Settings ---------------- */
+function renderSettings(){
+  const container = document.getElementById('pinSettings');
+  container.innerHTML = Object.keys(ROLES).map(key=>`
+    <div class="settings-row">
+      <div class="rname">${ROLES[key].name}</div>
+      <input type="text" maxlength="4" id="pin-${key}" value="${pins[key]}" style="width:80px;" />
+    </div>
+  `).join('');
+}
+document.getElementById('savePinsBtn').addEventListener('click', async ()=>{
+  Object.keys(ROLES).forEach(key=>{
+    const val = document.getElementById('pin-'+key).value.trim();
+    if(val) pins[key] = val;
+  });
+  await saveConfig();
+  showToast('PINs updated');
+});
+document.getElementById('clearDataBtn').addEventListener('click', async ()=>{
+  if(confirm('This will permanently delete every entry in the shared log. Continue?')){
+    dies = [];
+    await saveData();
+    renderAll();
+    showToast('All entries cleared');
+  }
+});
+
+/* ---------------- Init ---------------- */
+function renderAll(){
+  renderLog();
+  renderDashboard();
+  if(currentRole==='manager') renderSettings();
+}
+
+(async function init(){
+  buildRoleGrid();
+  await loadData();
+})();
+</script>
+</body>
+</html>
