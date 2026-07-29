@@ -551,43 +551,64 @@ const SEED_DATA = [
   {id:"d5", dieNumber:"SP27A", dateReceived:"Unknown", issue:"Refer to Richard Magri email dated 23/07/2026 12:21 PM (forwarded email from 26/08/2025 10:43 AM).", comments:"This die was repaired before the start of the die maintenance log.", repairStatus:"Complete", sandblastingPO:"56474", sandblastingStatus:"Complete", dateReceivedBack:"", dateSentToExcelsior:"Not Yet"}
 ];
 
-/* ---------------- Storage helpers ---------------- */
+/* ---------------- Storage helpers ----------------
+   IMPORTANT: This app is hosted as a standalone website (e.g. GitHub Pages),
+   so it uses JSONBin.io — a free cloud storage service — to sync data between
+   everyone who opens the link. You must fill in the two values below before
+   this will save/load data. See the "Connecting shared storage" section in
+   the setup guide for how to get these two values (takes about 3 minutes,
+   free, no credit card).
+------------------------------------------------------- */
+const JSONBIN_API_KEY = "$2a$10$rZgY18VpBy9X5/gnHDeE6exZpRMNX/CgCD7CsteRRuYcKJGexjfySE";
+const JSONBIN_BIN_ID   = "6a698c2ada38895dfe9e6b13";
+const JSONBIN_URL = "https://api.jsonbin.io/v3/b/" + JSONBIN_BIN_ID;
+const STORAGE_CONFIGURED = JSONBIN_API_KEY.indexOf("PASTE_YOUR") === -1 && JSONBIN_BIN_ID.indexOf("PASTE_YOUR") === -1;
+
 async function loadData(){
-  try{
-    const res = await window.storage.get('die-log-entries', true);
-    if(res && res.value){
-      dies = JSON.parse(res.value);
-    } else {
-      dies = SEED_DATA;
-      await saveData();
-    }
-  }catch(e){
+  if(!STORAGE_CONFIGURED){
     dies = SEED_DATA;
-    try{ await saveData(); }catch(e2){}
+    pins = {...DEFAULT_PINS};
+    showToast('Shared storage not connected yet — showing sample data only');
+    return;
   }
   try{
-    const cfg = await window.storage.get('die-log-config', true);
-    if(cfg && cfg.value){
-      pins = JSON.parse(cfg.value);
-    } else {
-      pins = {...DEFAULT_PINS};
-      await saveConfig();
+    const res = await fetch(JSONBIN_URL + "/latest", {
+      headers: { "X-Master-Key": JSONBIN_API_KEY }
+    });
+    if(!res.ok) throw new Error('Fetch failed: ' + res.status);
+    const json = await res.json();
+    const record = json.record || {};
+    dies = Array.isArray(record.dies) ? record.dies : SEED_DATA;
+    pins = record.pins || {...DEFAULT_PINS};
+    if(!Array.isArray(record.dies)){
+      await saveAll();
     }
   }catch(e){
+    console.error('Load error', e);
+    dies = SEED_DATA;
     pins = {...DEFAULT_PINS};
+    showToast('Could not reach shared storage — showing sample data only');
   }
 }
-async function saveData(){
+async function saveAll(){
+  if(!STORAGE_CONFIGURED){
+    showToast('Shared storage not connected yet — changes will not be saved');
+    return;
+  }
   try{
-    const res = await window.storage.set('die-log-entries', JSON.stringify(dies), true);
-    if(!res) console.error('Save failed');
-  }catch(e){ console.error('Storage error', e); showToast('Could not save — check connection'); }
+    const res = await fetch(JSONBIN_URL, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", "X-Master-Key": JSONBIN_API_KEY },
+      body: JSON.stringify({ dies, pins })
+    });
+    if(!res.ok) throw new Error('Save failed: ' + res.status);
+  }catch(e){
+    console.error('Save error', e);
+    showToast('Could not save — check connection');
+  }
 }
-async function saveConfig(){
-  try{
-    await window.storage.set('die-log-config', JSON.stringify(pins), true);
-  }catch(e){ console.error('Storage error', e); }
-}
+async function saveData(){ await saveAll(); }
+async function saveConfig(){ await saveAll(); }
 
 /* ---------------- Toast ---------------- */
 let toastTimer;
