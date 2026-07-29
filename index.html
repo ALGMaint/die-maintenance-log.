@@ -559,8 +559,8 @@ const SEED_DATA = [
    the setup guide for how to get these two values (takes about 3 minutes,
    free, no credit card).
 ------------------------------------------------------- */
-const JSONBIN_API_KEY = "$2a$10$rZgY18VpBy9X5/gnHDeE6exZpRMNX/CgCD7CsteRRuYcKJGexjfyS";
-const JSONBIN_BIN_ID   = "6a698c2ada38895dfe9e6b13";
+const JSONBIN_API_KEY = "$2a$10$PBYN2dQdyXV1DNf4uhgf5OYerO9hLW.diUwRql5iira.5g0KsIV6K";
+const JSONBIN_BIN_ID   = "6a699c99da38895dfe9e8ef2";
 const JSONBIN_URL = "https://api.jsonbin.io/v3/b/" + JSONBIN_BIN_ID;
 const STORAGE_CONFIGURED = JSONBIN_API_KEY.indexOf("PASTE_YOUR") === -1 && JSONBIN_BIN_ID.indexOf("PASTE_YOUR") === -1;
 
@@ -579,8 +579,8 @@ async function loadData(){
     const json = await res.json();
     const record = json.record || {};
     dies = Array.isArray(record.dies) ? record.dies : SEED_DATA;
-    pins = record.pins || {...DEFAULT_PINS};
-    if(!Array.isArray(record.dies)){
+    pins = (record.pins && Object.keys(record.pins).length > 0) ? record.pins : {...DEFAULT_PINS};
+    if(!Array.isArray(record.dies) || !record.pins || Object.keys(record.pins).length === 0){
       await saveAll();
     }
   }catch(e){
