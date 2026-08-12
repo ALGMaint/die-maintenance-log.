@@ -507,7 +507,12 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="https://alcdn.msauth.net/browser/2.39.0/js/msal-browser.min.js"></script>
+<script src="https://alcdn.msauth.net/browser/2.35.0/js/msal-browser.min.js"></script>
+<script>
+if (typeof msal === 'undefined') {
+  document.write('<script src="https://alcdn.msftauth.net/browser/2.35.0/js/msal-browser.min.js"><\/script>');
+}
+</script>
 <script>
 /* ---------------- Role configuration ---------------- */
 const ROLES = {
