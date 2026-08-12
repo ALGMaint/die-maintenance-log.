@@ -507,6 +507,7 @@
 
 <div class="toast" id="toast"></div>
 
+<script src="https://alcdn.msauth.net/browser/2.39.0/js/msal-browser.min.js"></script>
 <script>
 /* ---------------- Role configuration ---------------- */
 const ROLES = {
@@ -551,64 +552,187 @@ const SEED_DATA = [
   {id:"d5", dieNumber:"SP27A", dateReceived:"Unknown", issue:"Refer to Richard Magri email dated 23/07/2026 12:21 PM (forwarded email from 26/08/2025 10:43 AM).", comments:"This die was repaired before the start of the die maintenance log.", repairStatus:"Complete", sandblastingPO:"56474", sandblastingStatus:"Complete", dateReceivedBack:"", dateSentToExcelsior:"Not Yet"}
 ];
 
-/* ---------------- Storage helpers ----------------
-   IMPORTANT: This app is hosted as a standalone website (e.g. GitHub Pages),
-   so it uses JSONBin.io — a free cloud storage service — to sync data between
-   everyone who opens the link. You must fill in the two values below before
-   this will save/load data. See the "Connecting shared storage" section in
-   the setup guide for how to get these two values (takes about 3 minutes,
-   free, no credit card).
+/* ---------------- SharePoint / Microsoft Graph storage ----------------
+   SETUP REQUIRED ONCE:
+   1) Register this HTML as a Microsoft Entra single-page application.
+   2) Put its Application (client) ID and Directory (tenant) ID below.
+   3) Add Microsoft Graph delegated permission: Sites.ReadWrite.All.
+   4) Add the URL where this HTML is hosted as a SPA redirect URI.
+
+   SharePoint target:
+   https://alchinlong.sharepoint.com/sites/OperationalExcellence
+   List: Die Maintenance Log
 ------------------------------------------------------- */
-const JSONBIN_API_KEY = "$2a$10$PBYN2dQdyXV1DNf4uhgf5OYerO9hLW.diUwRql5iira.5g0KsIV6K";
-const JSONBIN_BIN_ID   = "6a699c99da38895dfe9e8ef2";
-const JSONBIN_URL = "https://api.jsonbin.io/v3/b/" + JSONBIN_BIN_ID;
-const STORAGE_CONFIGURED = JSONBIN_API_KEY.indexOf("PASTE_YOUR") === -1 && JSONBIN_BIN_ID.indexOf("PASTE_YOUR") === -1;
+const MS_CLIENT_ID = "6bd70a39-14bd-4cc6-9e85-e851a0482537";
+const MS_TENANT_ID = "9bd6b8f0-7c86-49c9-ab5b-ef6ff1c5960e";
+const SP_HOSTNAME = "alchinlong.sharepoint.com";
+const SP_SITE_PATH = "/sites/OperationalExcellence";
+const SP_LIST_NAME = "Die Maintenance Log";
+const GRAPH_SCOPES = ["Sites.ReadWrite.All"];
+
+const msalConfig = {
+  auth: {
+    clientId: MS_CLIENT_ID,
+    authority: `https://login.microsoftonline.com/${MS_TENANT_ID}`,
+    redirectUri: window.location.origin + window.location.pathname
+  },
+  cache: { cacheLocation: "sessionStorage" }
+};
+
+let msalApp = null;
+let graphAccount = null;
+let graphSiteId = null;
+let graphListId = null;
+
+function graphConfigured(){
+  return !MS_CLIENT_ID.startsWith("PASTE_") && !MS_TENANT_ID.startsWith("PASTE_");
+}
+
+async function ensureMicrosoftLogin(){
+  if(!graphConfigured()) throw new Error("Microsoft 365 connection is not configured yet.");
+  if(!msalApp) msalApp = new msal.PublicClientApplication(msalConfig);
+  await msalApp.initialize();
+  const redirectResult = await msalApp.handleRedirectPromise();
+  graphAccount = redirectResult?.account || msalApp.getAllAccounts()[0] || null;
+  if(!graphAccount){
+    const result = await msalApp.loginPopup({ scopes: GRAPH_SCOPES });
+    graphAccount = result.account;
+  }
+  msalApp.setActiveAccount(graphAccount);
+}
+
+async function getAccessToken(){
+  await ensureMicrosoftLogin();
+  try{
+    const result = await msalApp.acquireTokenSilent({ scopes: GRAPH_SCOPES, account: graphAccount });
+    return result.accessToken;
+  }catch(e){
+    const result = await msalApp.acquireTokenPopup({ scopes: GRAPH_SCOPES, account: graphAccount });
+    return result.accessToken;
+  }
+}
+
+async function graphFetch(url, options={}){
+  const token = await getAccessToken();
+  const headers = new Headers(options.headers || {});
+  headers.set("Authorization", `Bearer ${token}`);
+  if(options.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+  const res = await fetch(url, {...options, headers});
+  if(!res.ok){
+    const msg = await res.text();
+    throw new Error(`Microsoft Graph ${res.status}: ${msg}`);
+  }
+  if(res.status === 204) return null;
+  return res.json();
+}
+
+async function resolveSharePointIds(){
+  if(graphSiteId && graphListId) return;
+  const site = await graphFetch(`https://graph.microsoft.com/v1.0/sites/${SP_HOSTNAME}:${SP_SITE_PATH}`);
+  graphSiteId = site.id;
+  const lists = await graphFetch(`https://graph.microsoft.com/v1.0/sites/${encodeURIComponent(graphSiteId)}/lists?$select=id,displayName`);
+  const list = (lists.value || []).find(x => x.displayName === SP_LIST_NAME);
+  if(!list) throw new Error(`SharePoint list not found: ${SP_LIST_NAME}`);
+  graphListId = list.id;
+}
+
+function spDateToDisplay(value){
+  if(!value) return '';
+  const d = new Date(value);
+  if(isNaN(d.getTime())) return '';
+  const dd = String(d.getUTCDate()).padStart(2,'0');
+  const mm = String(d.getUTCMonth()+1).padStart(2,'0');
+  return `${dd}/${mm}/${d.getUTCFullYear()}`;
+}
+
+function displayDateToSP(value){
+  const d = parseDDMMYYYY(value);
+  if(!d) return null;
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth()+1).padStart(2,'0');
+  const dd = String(d.getDate()).padStart(2,'0');
+  return `${yyyy}-${mm}-${dd}T00:00:00Z`;
+}
+
+function graphItemToDie(item){
+  const f = item.fields || {};
+  return {
+    id: String(item.id),
+    dieNumber: f.DieNumber || '',
+    dateReceived: spDateToDisplay(f.DateReceived),
+    issue: f.Issue || '',
+    comments: f.Comments || '',
+    repairStatus: f.Repairstatus || 'Pending',
+    sandblastingPO: f.SandblastingPO || '',
+    sandblastingStatus: f.SandblastingStatus || 'Pending',
+    dateReceivedBack: spDateToDisplay(f.ReceivedBackAfterSandblasting),
+    dateSentToExcelsior: spDateToDisplay(f.DateSenttoExcelsior)
+  };
+}
+
+function dieToGraphFields(d){
+  return {
+    Title: d.dieNumber || 'Die',
+    DieNumber: d.dieNumber || '',
+    DateReceived: displayDateToSP(d.dateReceived),
+    Issue: d.issue || '',
+    Comments: d.comments || '',
+    Repairstatus: d.repairStatus || 'Pending',
+    SandblastingPO: d.sandblastingPO || '',
+    SandblastingStatus: d.sandblastingStatus || 'Pending',
+    ReceivedBackAfterSandblasting: displayDateToSP(d.dateReceivedBack),
+    DateSenttoExcelsior: displayDateToSP(d.dateSentToExcelsior)
+  };
+}
 
 async function loadData(){
-  if(!STORAGE_CONFIGURED){
+  if(!graphConfigured()){
     dies = SEED_DATA;
-    pins = {...DEFAULT_PINS};
-    showToast('Shared storage not connected yet — showing sample data only');
+    pins = JSON.parse(localStorage.getItem('dieLogPins') || 'null') || {...DEFAULT_PINS};
+    showToast('Microsoft 365 not connected yet — showing sample data');
     return;
   }
   try{
-    const res = await fetch(JSONBIN_URL + "/latest", {
-      headers: { "X-Master-Key": JSONBIN_API_KEY }
-    });
-    if(!res.ok) throw new Error('Fetch failed: ' + res.status);
-    const json = await res.json();
-    const record = json.record || {};
-    dies = Array.isArray(record.dies) ? record.dies : SEED_DATA;
-    pins = (record.pins && Object.keys(record.pins).length > 0) ? record.pins : {...DEFAULT_PINS};
-    if(!Array.isArray(record.dies) || !record.pins || Object.keys(record.pins).length === 0){
-      await saveAll();
+    await resolveSharePointIds();
+    let url = `https://graph.microsoft.com/v1.0/sites/${encodeURIComponent(graphSiteId)}/lists/${encodeURIComponent(graphListId)}/items?$expand=fields&$top=500`;
+    const all = [];
+    while(url){
+      const page = await graphFetch(url);
+      all.push(...(page.value || []));
+      url = page['@odata.nextLink'] || null;
     }
+    dies = all.map(graphItemToDie);
+    pins = JSON.parse(localStorage.getItem('dieLogPins') || 'null') || {...DEFAULT_PINS};
   }catch(e){
     console.error('Load error', e);
     dies = SEED_DATA;
-    pins = {...DEFAULT_PINS};
-    showToast('Could not reach shared storage — showing sample data only');
+    pins = JSON.parse(localStorage.getItem('dieLogPins') || 'null') || {...DEFAULT_PINS};
+    showToast('Could not load SharePoint data');
   }
 }
-async function saveAll(){
-  if(!STORAGE_CONFIGURED){
-    showToast('Shared storage not connected yet — changes will not be saved');
-    return;
-  }
-  try{
-    const res = await fetch(JSONBIN_URL, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json", "X-Master-Key": JSONBIN_API_KEY },
-      body: JSON.stringify({ dies, pins })
-    });
-    if(!res.ok) throw new Error('Save failed: ' + res.status);
-  }catch(e){
-    console.error('Save error', e);
-    showToast('Could not save — check connection');
-  }
+
+async function createSharePointItem(entry){
+  await resolveSharePointIds();
+  const data = await graphFetch(`https://graph.microsoft.com/v1.0/sites/${encodeURIComponent(graphSiteId)}/lists/${encodeURIComponent(graphListId)}/items`, {
+    method:'POST', body:JSON.stringify({fields:dieToGraphFields(entry)})
+  });
+  entry.id = String(data.id);
 }
-async function saveData(){ await saveAll(); }
-async function saveConfig(){ await saveAll(); }
+
+async function updateSharePointItem(entry){
+  await resolveSharePointIds();
+  await graphFetch(`https://graph.microsoft.com/v1.0/sites/${encodeURIComponent(graphSiteId)}/lists/${encodeURIComponent(graphListId)}/items/${encodeURIComponent(entry.id)}/fields`, {
+    method:'PATCH', body:JSON.stringify(dieToGraphFields(entry))
+  });
+}
+
+async function deleteSharePointItem(id){
+  await resolveSharePointIds();
+  await graphFetch(`https://graph.microsoft.com/v1.0/sites/${encodeURIComponent(graphSiteId)}/lists/${encodeURIComponent(graphListId)}/items/${encodeURIComponent(id)}`, { method:'DELETE' });
+}
+
+async function saveData(){ /* individual create/update operations are used */ }
+async function saveConfig(){ localStorage.setItem('dieLogPins', JSON.stringify(pins)); }
 
 /* ---------------- Toast ---------------- */
 let toastTimer;
@@ -767,10 +891,10 @@ function renderLog(){
     el.addEventListener('change', onCellEdit);
   });
   body.querySelectorAll('[data-delete]').forEach(el=>{
-    el.addEventListener('click', ()=>{
+    el.addEventListener('click', async ()=>{
       if(confirm('Delete this die entry? This cannot be undone.')){
+        await deleteSharePointItem(el.dataset.delete);
         dies = dies.filter(d=>d.id !== el.dataset.delete);
-        saveData();
         renderAll();
         showToast('Entry deleted');
       }
@@ -784,8 +908,8 @@ async function onCellEdit(e){
   const entry = dies.find(d=>d.id===id);
   if(!entry) return;
   entry[field] = e.target.value;
-  await saveData();
-  showToast('Saved');
+  await updateSharePointItem(entry);
+  showToast('Saved to SharePoint');
   renderDashboardStatsOnly();
 }
 
@@ -799,19 +923,19 @@ document.getElementById('addForm').addEventListener('submit', async (e)=>{
   const dieNumber = document.getElementById('f-dieNumber').value.trim();
   if(!dieNumber){ return; }
   const entry = {
-    id: 'd' + Date.now(),
+    id: '',
     dieNumber,
-    dateReceived: document.getElementById('f-dateReceived').value.trim() || 'Unknown',
+    dateReceived: document.getElementById('f-dateReceived').value.trim(),
     issue: document.getElementById('f-issue').value.trim(),
     comments: document.getElementById('f-comments').value.trim(),
     repairStatus: document.getElementById('f-repairStatus').value,
     sandblastingPO: '',
     sandblastingStatus: 'Pending',
     dateReceivedBack: '',
-    dateSentToExcelsior: 'Not Yet'
+    dateSentToExcelsior: ''
   };
+  await createSharePointItem(entry);
   dies.unshift(entry);
-  await saveData();
   e.target.reset();
   showToast('Die added to log');
   switchView('log');
@@ -917,8 +1041,8 @@ document.getElementById('savePinsBtn').addEventListener('click', async ()=>{
 });
 document.getElementById('clearDataBtn').addEventListener('click', async ()=>{
   if(confirm('This will permanently delete every entry in the shared log. Continue?')){
+    for(const d of [...dies]) await deleteSharePointItem(d.id);
     dies = [];
-    await saveData();
     renderAll();
     showToast('All entries cleared');
   }
